@@ -1,0 +1,893 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ลูกบอลอักษร 3 หมู่ (3 หมู่ นินจา) - เกมการศึกษา ป.2</title>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700;800;900&display=swap" rel="stylesheet">
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { background: #0a0520; overflow: hidden; width: 100vw; height: 100vh; font-family: 'Sarabun', sans-serif; }
+#webcam {
+  position: absolute; top: 0; left: 0;
+  width: 100%; height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
+  opacity: 0.55;
+}
+#gameCanvas {
+  position: absolute; top: 0; left: 0;
+  width: 100%; height: 100%;
+  cursor: none;
+}
+#startScreen, #gameOverScreen {
+  position: absolute; top: 0; left: 0;
+  width: 100%; height: 100%;
+  background: rgba(10, 5, 32, 0.93);
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  z-index: 200; color: white; text-align: center;
+  padding: 20px;
+}
+#gameOverScreen { display: none; }
+.screen-title {
+  font-size: clamp(2rem, 5vw, 3.5rem);
+  font-weight: 900;
+  color: #ffd700;
+  text-shadow: 0 0 40px rgba(255,200,0,0.4);
+  margin-bottom: 12px;
+  letter-spacing: 1px;
+}
+.screen-sub { font-size: clamp(1rem, 2.5vw, 1.3rem); color: #ccc; margin-bottom: 8px; }
+.cat-info {
+  display: flex; gap: 10px; flex-wrap: wrap;
+  justify-content: center; margin: 18px 0;
+}
+.cat-pill {
+  padding: 8px 20px; border-radius: 30px;
+  font-weight: 700; font-size: clamp(0.85rem, 2vw, 1rem);
+  border: 2px solid transparent;
+}
+.cat-high  { background: rgba(255,100,50,0.2);  border-color: #ff6432; color: #ff9070; }
+.cat-mid   { background: rgba(80,210,190,0.2);  border-color: #50d2be; color: #80eede; }
+.cat-low   { background: rgba(80,150,255,0.2);  border-color: #5096ff; color: #80beff; }
+.start-btn {
+  margin-top: 24px;
+  padding: 14px 52px;
+  font-size: clamp(1.1rem, 3vw, 1.5rem);
+  font-family: 'Sarabun', sans-serif;
+  font-weight: 800;
+  background: linear-gradient(135deg, #ffd700 0%, #ff8c00 100%);
+  border: none; border-radius: 50px;
+  cursor: pointer; color: #1a0a00;
+  box-shadow: 0 4px 30px rgba(255,180,0,0.35);
+  transition: transform .15s, box-shadow .15s;
+}
+.start-btn:hover { transform: scale(1.05); box-shadow: 0 6px 40px rgba(255,180,0,0.5); }
+.instructions {
+  margin-top: 20px; font-size: 0.9rem; color: #888;
+  line-height: 1.7; max-width: 500px;
+}
+#finalScore { font-size: 3rem; font-weight: 900; color: #ffd700; margin: 10px 0; }
+</style>
+</head>
+<body>
+
+<video id="webcam" autoplay playsinline muted></video>
+<canvas id="gameCanvas"></canvas>
+<button id="muteBtn" onclick="toggleMute()" style="
+  display:none; position:absolute; bottom:18px; right:18px;
+  z-index:50; background:rgba(0,0,0,0.55); border:2px solid rgba(255,255,255,0.25);
+  border-radius:50%; width:48px; height:48px; font-size:1.4rem; cursor:pointer;
+  color:white; line-height:1; transition:background .15s;
+" title="ปิด/เปิดเพลง">🔊</button>
+
+<style>
+.mode-grid {
+  display: grid; grid-template-columns: repeat(2, 1fr);
+  gap: 12px; margin: 18px 0; max-width: 540px; width: 100%;
+}
+.mode-card {
+  padding: 16px 14px; border-radius: 16px; cursor: pointer;
+  border: 2px solid transparent; text-align: center;
+  transition: transform .15s, border-color .15s;
+  background: rgba(255,255,255,0.06);
+}
+.mode-card:hover { transform: scale(1.04); }
+.mode-card.selected { border-color: #ffd700; background: rgba(255,215,0,0.12); }
+.mode-card .mode-icon { font-size: 1.8rem; }
+.mode-card .mode-name { font-weight: 800; font-size: 1rem; margin: 6px 0 2px; }
+.mode-card .mode-desc { font-size: 0.78rem; color: #aaa; line-height: 1.4; }
+.mode-high  { border-color: rgba(255,100,50,0.4); }
+.mode-mid   { border-color: rgba(52,210,190,0.4); }
+.mode-low   { border-color: rgba(80,150,255,0.4); }
+.mode-all   { border-color: rgba(255,215,0,0.4); }
+.mode-high.selected  { border-color: #ff6432; background: rgba(255,100,50,0.15); }
+.mode-mid.selected   { border-color: #34d2be; background: rgba(52,210,190,0.15); }
+.mode-low.selected   { border-color: #5096ff; background: rgba(80,150,255,0.15); }
+.mode-all.selected   { border-color: #ffd700; background: rgba(255,215,0,0.12); }
+</style>
+
+<div id="startScreen">
+  <div class="screen-title">⚽ ลูกบอลอักษร 3 หมู่ 🥎</div>
+  <div style="font-size:1rem; color:#ffd700; font-weight:700; margin-bottom:4px;">3 หมู่ นินจา</div>
+  <div class="screen-sub">เกมการศึกษาภาษาไทย ชั้นประถมศึกษาปีที่ 2</div>
+  <div style="font-size:0.95rem; color:#bbb; margin-top:4px;">เลือกโหมดเกม</div>
+
+  <div class="mode-grid">
+    <div class="mode-card mode-high" onclick="selectMode('high')" id="mode-high">
+      <div class="mode-icon">🔴</div>
+      <div class="mode-name" style="color:#ff8060;">อักษรสูง</div>
+      <div class="mode-desc">ข ฃ ฉ ฐ ถ ผ ฝ ศ ษ ส ห<br>ฝึกเฉพาะหมวดนี้</div>
+    </div>
+    <div class="mode-card mode-mid" onclick="selectMode('middle')" id="mode-middle">
+      <div class="mode-icon">🟢</div>
+      <div class="mode-name" style="color:#34d2be;">อักษรกลาง</div>
+      <div class="mode-desc">ก จ ด ต ฎ ฏ บ ป อ<br>ฝึกเฉพาะหมวดนี้</div>
+    </div>
+    <div class="mode-card mode-low" onclick="selectMode('low')" id="mode-low">
+      <div class="mode-icon">🔵</div>
+      <div class="mode-name" style="color:#5096ff;">อักษรต่ำ</div>
+      <div class="mode-desc">ง น ม ย ร ล ว ช ท พ ...<br>ฝึกเฉพาะหมวดนี้</div>
+    </div>
+    <div class="mode-card mode-all selected" onclick="selectMode('all')" id="mode-all">
+      <div class="mode-icon">⭐</div>
+      <div class="mode-name" style="color:#ffd700;">รวมทุกอักษร</div>
+      <div class="mode-desc">สุ่มหมวด เปลี่ยนทุก 6 ผล<br>โหมดท้าทาย</div>
+    </div>
+  </div>
+
+  <div class="instructions">
+    ✋ โบกมือตัดผลไม้ที่มีคำ<strong>ในหมวดที่กำหนด</strong> &nbsp;❌ ห้ามตัดผิดหมวด<br>
+    <span style="color:#aaa; font-size:0.82rem;">ต้องอนุญาตการเข้าถึงกล้อง</span>
+  </div>
+  <button class="start-btn" onclick="startGame()">เริ่มเกม ▶</button>
+</div>
+
+<div id="gameOverScreen">
+  <div class="screen-title">🎮 จบเกม!</div>
+  <div class="screen-sub">คะแนนของคุณ</div>
+  <div id="finalScore">0</div>
+  <div id="finalMsg" style="color:#ccc; margin-bottom:20px; font-size:1.1rem;"></div>
+  <button class="start-btn" onclick="backToMenu()">เลือกโหมด 🏠</button>
+  <button class="start-btn" style="margin-top:10px; background:linear-gradient(135deg,#4ecdc4,#1a9e94);" onclick="startGame()">เล่นอีกครั้ง 🔄</button>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const videoEl = document.getElementById('webcam');
+
+function resize() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+resize();
+window.addEventListener('resize', resize);
+
+// ── Word data ───────────────────────────────────────────────────────────────
+const WORDS = {
+  high: [
+    {w:'ขา',m:'leg'}, {w:'ขาว',m:'white'}, {w:'ขวด',m:'bottle'},
+    {w:'ฉัน',m:'I'}, {w:'ฉลาด',m:'smart'}, {w:'ถ้วย',m:'cup'},
+    {w:'ถนน',m:'road'}, {w:'ถุง',m:'bag'}, {w:'ผม',m:'hair'},
+    {w:'ผึ้ง',m:'bee'}, {w:'ฝน',m:'rain'}, {w:'ฝา',m:'lid'},
+    {w:'สาม',m:'three'}, {w:'สวย',m:'pretty'}, {w:'หมา',m:'dog'},
+    {w:'หนู',m:'mouse'}, {w:'หน้า',m:'face'}, {w:'หมู',m:'pig'},
+  ],
+  middle: [
+    {w:'กา',m:'crow'}, {w:'กิน',m:'eat'}, {w:'กล้วย',m:'banana'},
+    {w:'จาน',m:'plate'}, {w:'จับ',m:'catch'}, {w:'ดาว',m:'star'},
+    {w:'ดี',m:'good'}, {w:'ตา',m:'eye'}, {w:'ต้นไม้',m:'tree'},
+    {w:'บ้าน',m:'house'}, {w:'บิน',m:'fly'}, {w:'ปลา',m:'fish'},
+    {w:'ปาก',m:'mouth'}, {w:'อ่าน',m:'read'}, {w:'อ้วน',m:'fat'},
+  ],
+  low: [
+    {w:'งู',m:'snake'}, {w:'นก',m:'bird'}, {w:'นม',m:'milk'},
+    {w:'มด',m:'ant'}, {w:'มือ',m:'hand'}, {w:'ยา',m:'medicine'},
+    {w:'รถ',m:'car'}, {w:'ลิง',m:'monkey'}, {w:'วัว',m:'cow'},
+    {w:'ช้าง',m:'elephant'}, {w:'ชา',m:'tea'}, {w:'ทะเล',m:'sea'},
+    {w:'ทำ',m:'do'}, {w:'พ่อ',m:'father'}, {w:'นา',m:'field'},
+    {w:'คน',m:'person'}, {w:'คู่',m:'pair'}, {w:'ครู',m:'teacher'},
+  ],
+};
+
+const CAT_KEYS = ['high','middle','low'];
+const CAT_NAMES = { high:'อักษรสูง', middle:'อักษรกลาง', low:'อักษรต่ำ' };
+const CAT_COLORS = { high:'#ff6432', middle:'#34d2be', low:'#5096ff' };
+const CAT_DARK   = { high:'#ff3010', middle:'#10b8a0', low:'#2060e0' };
+const CAT_LABEL  = { high:'🔴', middle:'🟢', low:'🔵' };
+
+const FRUIT_TEMPLATES = [
+  {col:'#e84040', shadow:'#a01010'},
+  {col:'#e87820',shadow:'#a04800'},
+  {col:'#d4c010',shadow:'#907800'},
+  {col:'#3ab040',shadow:'#1a6820'},
+  {col:'#8040d0',shadow:'#501090'},
+  {col:'#e04090',shadow:'#901050'},
+  {col:'#d07828',shadow:'#804010'},
+  {col:'#28b0d8',shadow:'#107890'},
+];
+
+// ── Audio ───────────────────────────────────────────────────────────────────
+let audioCtx = null;
+function ensureAudio() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+}
+function playTone(freq, type, dur, vol=0.4, startTime=0) {
+  if (!audioCtx) return;
+  const t = audioCtx.currentTime + startTime;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.connect(gain); gain.connect(audioCtx.destination);
+  osc.type = type; osc.frequency.setValueAtTime(freq, t);
+  osc.frequency.exponentialRampToValueAtTime(freq * 0.5, t + dur);
+  gain.gain.setValueAtTime(vol, t);
+  gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  osc.start(t); osc.stop(t + dur);
+}
+function playSlice() {
+  ensureAudio();
+  playTone(800,'sawtooth',0.04,0.3);
+  playTone(600,'sawtooth',0.03,0.2,0.02);
+}
+function playCorrect() {
+  ensureAudio();
+  playTone(523,'sine',0.12,0.4);
+  playTone(659,'sine',0.12,0.4,0.1);
+  playTone(784,'sine',0.2,0.4,0.2);
+}
+function playWrong() {
+  ensureAudio();
+  playTone(200,'sawtooth',0.25,0.4);
+  playTone(150,'sawtooth',0.2,0.3,0.1);
+}
+function playLevelUp() {
+  ensureAudio();
+  [523,659,784,1047].forEach((f,i) => playTone(f,'sine',0.15,0.35,i*0.1));
+}
+
+// ── Background music ─────────────────────────────────────────────────────────
+let bgMusicNode = null;
+let bgLoopTimeout = null;
+const PENTA = [523.25, 587.33, 659.26, 783.99, 880.00, 1046.5]; // C5 D5 E5 G5 A5 C6
+const BPM = 128;
+const B = 60 / BPM; // seconds per beat
+
+// กลองเบส (kick)
+function playKick(t) {
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.connect(gain); gain.connect(audioCtx.destination);
+  osc.frequency.setValueAtTime(150, t);
+  osc.frequency.exponentialRampToValueAtTime(40, t + 0.12);
+  gain.gain.setValueAtTime(0.5, t);
+  gain.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+  osc.start(t); osc.stop(t + 0.2);
+}
+
+// ไฮแฮท
+function playHat(t, vol=0.12) {
+  const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.05, audioCtx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i=0; i<data.length; i++) data[i] = (Math.random()*2-1);
+  const src = audioCtx.createBufferSource();
+  const gain = audioCtx.createGain();
+  const filter = audioCtx.createBiquadFilter();
+  filter.type = 'highpass'; filter.frequency.value = 7000;
+  src.buffer = buf;
+  src.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
+  gain.gain.setValueAtTime(vol, t);
+  gain.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+  src.start(t);
+}
+
+// โน้ตเมโลดี้
+function playMelNote(freq, t, dur, vol=0.18) {
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.connect(gain); gain.connect(audioCtx.destination);
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(freq, t);
+  gain.gain.setValueAtTime(vol, t);
+  gain.gain.setValueAtTime(vol * 0.7, t + dur * 0.6);
+  gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  osc.start(t); osc.stop(t + dur + 0.02);
+}
+
+// เบสไลน์
+function playBassNote(freq, t, dur) {
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.connect(gain); gain.connect(audioCtx.destination);
+  osc.type = 'sine';
+  osc.frequency.value = freq / 2;
+  gain.gain.setValueAtTime(0.22, t);
+  gain.gain.exponentialRampToValueAtTime(0.001, t + dur * 0.8);
+  osc.start(t); osc.stop(t + dur);
+}
+
+// รูปแบบเมโลดี้ 1 รอบ = 4 beats
+const MEL_PATTERN = [
+  [4,0,B*0.4],[4,B*0.5,B*0.4],[3,B*1,B*0.4],[2,B*1.5,B*0.4],
+  [4,B*2,B*0.8],[3,B*3,B*0.4],[1,B*3.5,B*0.4],
+];
+const MEL_PATTERN2 = [
+  [2,0,B*0.4],[3,B*0.5,B*0.4],[4,B*1,B*0.8],[5,B*2,B*0.4],
+  [4,B*2.5,B*0.4],[3,B*3,B*0.4],[2,B*3.5,B*0.4],
+];
+const BASS_PATTERN = [[261,0,B],[196,B,B],[220,B*2,B],[261,B*3,B]];
+
+let bgBar = 0;
+function scheduleBgBar() {
+  if (!audioCtx || !gameRunning) return;
+  const t = audioCtx.currentTime + 0.05;
+  const barDur = B * 4;
+
+  // kick บีต
+  [0, B, B*2, B*3].forEach((off, i) => {
+    if (i % 2 === 0) playKick(t + off);
+    playHat(t + off, 0.10);
+    playHat(t + off + B*0.5, 0.07);
+  });
+
+  // เมโลดี้ สลับ 2 pattern
+  const pat = (bgBar % 4 < 2) ? MEL_PATTERN : MEL_PATTERN2;
+  pat.forEach(([idx, off, dur]) => playMelNote(PENTA[idx], t + off, dur, 0.13));
+
+  // เบส
+  BASS_PATTERN.forEach(([freq, off, dur]) => playBassNote(freq, t + off, dur));
+
+  bgBar++;
+  bgLoopTimeout = setTimeout(scheduleBgBar, barDur * 1000 - 50);
+}
+
+let bgMuted = false;
+
+function startBgMusic() {
+  ensureAudio();
+  stopBgMusic();
+  bgBar = 0;
+  if (!bgMuted) scheduleBgBar();
+  document.getElementById('muteBtn').style.display = 'block';
+}
+function stopBgMusic() {
+  if (bgLoopTimeout) { clearTimeout(bgLoopTimeout); bgLoopTimeout = null; }
+  document.getElementById('muteBtn').style.display = 'none';
+}
+function toggleMute() {
+  bgMuted = !bgMuted;
+  document.getElementById('muteBtn').textContent = bgMuted ? '🔇' : '🔊';
+  if (bgMuted) {
+    if (bgLoopTimeout) { clearTimeout(bgLoopTimeout); bgLoopTimeout = null; }
+  } else {
+    scheduleBgBar();
+  }
+}
+
+// ── Game state ───────────────────────────────────────────────────────────────
+let fruits = [], particles = [], scorePopups = [], slashTrail = [];
+let score = 0, lives = 3, combo = 0;
+let currentCat = 'high', correctCount = 0;
+let gameMode = 'all'; // 'high' | 'middle' | 'low' | 'all'
+let gameRunning = false;
+let spawnTimer = 0, spawnInterval = 130;
+let handPos = null, prevHandPos = null;
+let frameCount = 0;
+let handVisible = false;
+
+// ── Fruit class ──────────────────────────────────────────────────────────────
+class Fruit {
+  constructor() {
+    const r = 52 + Math.random() * 14;
+    this.r = r;
+    this.sliced = false;
+    this.opacity = 1;
+    // pick category (33% each but ensure some of current category appear)
+    const roll = Math.random();
+    if (roll < 0.48) this.cat = currentCat;
+    else {
+      const others = CAT_KEYS.filter(k => k !== currentCat);
+      this.cat = others[Math.floor(Math.random() * others.length)];
+    }
+    const wordList = WORDS[this.cat];
+    const wEntry = wordList[Math.floor(Math.random() * wordList.length)];
+    this.word = wEntry.w;
+    this.meaning = wEntry.m;
+    const t = FRUIT_TEMPLATES[Math.floor(Math.random() * FRUIT_TEMPLATES.length)];
+    this.col = t.col; this.shadow = t.shadow;
+    // spawn from bottom sides
+    const side = Math.random() < 0.5 ? 'left' : 'right';
+    this.x = side === 'left'
+      ? canvas.width * (0.05 + Math.random() * 0.2)
+      : canvas.width * (0.75 + Math.random() * 0.2);
+    this.y = canvas.height + r;
+    const targetX = canvas.width * (0.2 + Math.random() * 0.6);
+    const dx = targetX - this.x;
+    // ยิงจาก 4 ทิศทาง
+    const edge = Math.floor(Math.random() * 4); // 0=ล่าง 1=ซ้าย 2=ขวา 3=ล่างกลาง
+    if (edge === 0) {
+      // โยนจากซ้ายล่าง → ขวาบน
+      this.x = canvas.width * (0.02 + Math.random() * 0.25);
+      this.y = canvas.height + r;
+      this.vx =  1.1 + Math.random() * 1.1;
+      this.vy = -(2.2 + Math.random() * 1.4);
+    } else if (edge === 1) {
+      // โยนจากซ้าย → ขวา
+      this.x = -r;
+      this.y = canvas.height * (0.3 + Math.random() * 0.45);
+      this.vx =  1.5 + Math.random() * 0.9;
+      this.vy = -(0.9 + Math.random() * 1.4);
+    } else if (edge === 2) {
+      // โยนจากขวา → ซ้าย
+      this.x = canvas.width + r;
+      this.y = canvas.height * (0.3 + Math.random() * 0.45);
+      this.vx = -(1.5 + Math.random() * 0.9);
+      this.vy = -(0.9 + Math.random() * 1.4);
+    } else {
+      // โยนจากขวาล่าง → ซ้ายบน
+      this.x = canvas.width * (0.73 + Math.random() * 0.25);
+      this.y = canvas.height + r;
+      this.vx = -(1.1 + Math.random() * 1.1);
+      this.vy = -(2.2 + Math.random() * 1.4);
+    }
+    this.gravity = 0.014; // โน้มถ่วงน้อยมาก — ลอยช้า
+    this.rotation = 0;
+    this.angle = 0;
+    this.highlight = 0.3 + Math.random() * 0.3;
+    this.seed = Math.random() * 100;
+  }
+  update() {
+    this.vy += this.gravity;
+    this.x += this.vx;
+    this.y += this.vy;
+    if (this.sliced) this.opacity -= 0.06;
+  }
+  isOffScreen() {
+    return this.y > canvas.height + 100 || this.opacity <= 0;
+  }
+  draw() {
+    ctx.save();
+    ctx.globalAlpha = this.opacity;
+    ctx.translate(this.x, this.y);
+    ctx.rotate(this.angle);
+    // fruit body
+    ctx.beginPath();
+    ctx.arc(0, 0, this.r, 0, Math.PI * 2);
+    ctx.fillStyle = this.col;
+    ctx.fill();
+    // inner circle (cut look)
+    ctx.beginPath();
+    ctx.arc(0, 0, this.r * 0.82, 0, Math.PI * 2);
+    ctx.fillStyle = this.shadow;
+    ctx.fill();
+    // highlight
+    ctx.beginPath();
+    ctx.arc(-this.r * 0.25, -this.r * 0.25, this.r * 0.3, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255,255,255,0.18)';
+    ctx.fill();
+    // category dot
+    ctx.beginPath();
+    ctx.arc(this.r * 0.55, -this.r * 0.55, 8, 0, Math.PI * 2);
+    ctx.fillStyle = CAT_COLORS[this.cat];
+    ctx.fill();
+    // word text
+    const fontSize = Math.max(16, Math.min(28, this.r * 0.62));
+    ctx.font = `900 ${fontSize}px 'Sarabun', sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#fff';
+    ctx.shadowColor = 'rgba(0,0,0,0.6)';
+    ctx.shadowBlur = 4;
+    ctx.fillText(this.word, 0, 0);
+    ctx.shadowBlur = 0;
+    ctx.restore();
+  }
+}
+
+// ── Particle class ────────────────────────────────────────────────────────────
+class Particle {
+  constructor(x, y, col) {
+    this.x = x; this.y = y;
+    this.vx = (Math.random() - 0.5) * 12;
+    this.vy = (Math.random() - 0.5) * 12 - 4;
+    this.r = 3 + Math.random() * 6;
+    this.col = col;
+    this.life = 1;
+    this.decay = 0.04 + Math.random() * 0.04;
+    this.gravity = 0.3;
+  }
+  update() {
+    this.vy += this.gravity;
+    this.x += this.vx;
+    this.y += this.vy;
+    this.life -= this.decay;
+  }
+  draw() {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, this.life);
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, this.r, 0, Math.PI * 2);
+    ctx.fillStyle = this.col;
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+// ── Score popup ───────────────────────────────────────────────────────────────
+class ScorePopup {
+  constructor(x, y, text, color) {
+    this.x = x; this.y = y;
+    this.text = text; this.color = color;
+    this.life = 1; this.vy = -2.5;
+  }
+  update() { this.y += this.vy; this.life -= 0.025; }
+  draw() {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, this.life);
+    ctx.font = `800 26px 'Sarabun', sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.fillStyle = this.color;
+    ctx.shadowColor = 'rgba(0,0,0,0.6)';
+    ctx.shadowBlur = 6;
+    ctx.fillText(this.text, this.x, this.y);
+    ctx.restore();
+  }
+}
+
+// ── Line-circle intersection ─────────────────────────────────────────────────
+function lineCircleIntersect(x1,y1,x2,y2,cx,cy,r) {
+  const dx = x2-x1, dy = y2-y1;
+  const fx = x1-cx, fy = y1-cy;
+  const a = dx*dx+dy*dy;
+  if (a < 0.001) return Math.hypot(fx,fy) < r;
+  const b = 2*(fx*dx+fy*dy);
+  const c = fx*fx+fy*fy-r*r;
+  const disc = b*b - 4*a*c;
+  if (disc < 0) return false;
+  const sq = Math.sqrt(disc);
+  const t1 = (-b - sq) / (2*a);
+  const t2 = (-b + sq) / (2*a);
+  // เช็คเฉพาะ segment จริง ไม่ใช่เส้นอนันต์
+  return (t1 >= 0 && t1 <= 1) || (t2 >= 0 && t2 <= 1) || (t1 < 0 && t2 > 1);
+}
+
+// ── MediaPipe setup ───────────────────────────────────────────────────────────
+let handsReady = false;
+let mpHands = null;
+
+function initMediaPipe() {
+  if (typeof Hands === 'undefined') {
+    console.warn('MediaPipe not loaded, using mouse fallback');
+    setupMouseFallback();
+    return;
+  }
+  mpHands = new Hands({
+    locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+  });
+  mpHands.setOptions({
+    maxNumHands: 1,
+    modelComplexity: 0,
+    minDetectionConfidence: 0.6,
+    minTrackingConfidence: 0.5,
+  });
+  mpHands.onResults(onHandResults);
+
+  if (typeof Camera !== 'undefined') {
+    const camera = new Camera(videoEl, {
+      onFrame: async () => {
+        if (gameRunning) await mpHands.send({ image: videoEl });
+      },
+      width: 640, height: 480
+    });
+    camera.start().then(() => { handsReady = true; }).catch(e => {
+      console.warn('Camera failed:', e);
+      setupMouseFallback();
+    });
+  } else {
+    navigator.mediaDevices.getUserMedia({ video: { width:640, height:480 } })
+      .then(stream => {
+        videoEl.srcObject = stream;
+        videoEl.onloadedmetadata = () => {
+          videoEl.play();
+          handsReady = true;
+          setInterval(async () => {
+            if (gameRunning && mpHands) await mpHands.send({ image: videoEl });
+          }, 33);
+        };
+      }).catch(() => setupMouseFallback());
+  }
+}
+
+function onHandResults(results) {
+  if (!results.multiHandLandmarks || results.multiHandLandmarks.length === 0) {
+    handVisible = false; return;
+  }
+  handVisible = true;
+  const lm = results.multiHandLandmarks[0];
+  // use palm center (landmark 9)
+  const palm = lm[9];
+  const nx = (1 - palm.x) * canvas.width;
+  const ny = palm.y * canvas.height;
+  prevHandPos = handPos;
+  handPos = { x: nx, y: ny };
+  checkSlice();
+}
+
+function setupMouseFallback() {
+  handVisible = true;
+  canvas.addEventListener('mousemove', e => {
+    prevHandPos = handPos;
+    handPos = { x: e.clientX, y: e.clientY };
+    if (gameRunning) checkSlice();
+  });
+}
+
+function checkSlice() {
+  if (!handPos || !prevHandPos) return;
+  const dist = Math.hypot(handPos.x - prevHandPos.x, handPos.y - prevHandPos.y);
+  if (dist < 12) return; // too slow, not a slice
+
+  // add to trail
+  slashTrail.push({ ...handPos, time: frameCount });
+
+  // check collision with fruits
+  fruits.forEach(f => {
+    if (f.sliced) return;
+    if (lineCircleIntersect(prevHandPos.x, prevHandPos.y, handPos.x, handPos.y, f.x, f.y, f.r)) {
+      sliceFruit(f);
+    }
+  });
+}
+
+function sliceFruit(f) {
+  if (f.sliced) return;
+  f.sliced = true;
+  playSlice();
+  // spawn particles
+  for (let i = 0; i < 18; i++) {
+    particles.push(new Particle(f.x, f.y, f.col));
+    if (Math.random() < 0.4) particles.push(new Particle(f.x, f.y, '#ffffff'));
+  }
+  if (f.cat === currentCat) {
+    // correct!
+    combo++;
+    const pts = 10 * Math.min(combo, 5);
+    score += pts;
+    correctCount++;
+    const popText = combo > 1 ? `+${pts} 🔥×${combo}` : `+${pts} ✓`;
+    scorePopups.push(new ScorePopup(f.x, f.y - f.r - 10, popText, '#ffd700'));
+    scorePopups.push(new ScorePopup(f.x, f.y + 20, CAT_NAMES[f.cat], CAT_COLORS[f.cat]));
+    playCorrect();
+    if (correctCount >= 6 && gameMode === 'all') {
+      correctCount = 0;
+      playLevelUp();
+      const others = CAT_KEYS.filter(k => k !== currentCat);
+      currentCat = others[Math.floor(Math.random() * others.length)];
+      scorePopups.push(new ScorePopup(canvas.width/2, canvas.height/2,
+        `หมวดใหม่: ${CAT_NAMES[currentCat]}`, CAT_COLORS[currentCat]));
+    } else if (correctCount >= 6) {
+      correctCount = 0;
+      playLevelUp();
+    }
+  } else {
+    // wrong!
+    combo = 0;
+    lives--;
+    scorePopups.push(new ScorePopup(f.x, f.y - f.r - 10, '✗ ผิดหมวด!', '#ff4444'));
+    scorePopups.push(new ScorePopup(f.x, f.y + 20, CAT_NAMES[f.cat], CAT_COLORS[f.cat]));
+    playWrong();
+    if (lives <= 0) endGame();
+  }
+}
+
+// ── Draw HUD ──────────────────────────────────────────────────────────────────
+function drawHUD() {
+  const W = canvas.width, H = canvas.height;
+
+  // top bar background
+  ctx.fillStyle = 'rgba(0,0,0,0.55)';
+  ctx.beginPath();
+  ctx.roundRect(10, 10, W - 20, 68, 14);
+  ctx.fill();
+
+  // score
+  ctx.font = '800 22px Sarabun';
+  ctx.fillStyle = '#ffd700';
+  ctx.textAlign = 'left';
+  ctx.fillText(`คะแนน: ${score}`, 26, 52);
+
+  // lives
+  ctx.textAlign = 'center';
+  let hearts = '';
+  for (let i=0;i<3;i++) hearts += i < lives ? '❤️ ' : '🖤 ';
+  ctx.font = '26px sans-serif';
+  ctx.fillText(hearts, W/2, 52);
+
+  // current category
+  ctx.font = '800 20px Sarabun';
+  ctx.textAlign = 'right';
+  ctx.fillStyle = CAT_COLORS[currentCat];
+  ctx.fillText(`หมวด: ${CAT_NAMES[currentCat]}`, W - 26, 42);
+  // category progress
+  ctx.font = '14px Sarabun';
+  ctx.fillStyle = '#aaa';
+  ctx.fillText(`ถูก ${correctCount}/6`, W - 26, 62);
+
+  // progress bar for category
+  const barW = 140, barX = W - 26 - barW, barY = 66;
+  ctx.fillStyle = 'rgba(255,255,255,0.15)';
+  ctx.beginPath(); ctx.roundRect(barX, barY, barW, 6, 3); ctx.fill();
+  ctx.fillStyle = CAT_COLORS[currentCat];
+  ctx.beginPath(); ctx.roundRect(barX, barY, barW * (correctCount/6), 6, 3); ctx.fill();
+
+  // combo indicator
+  if (combo > 1) {
+    ctx.save();
+    ctx.font = `800 ${18 + combo * 3}px Sarabun`;
+    ctx.fillStyle = `hsl(${40 + combo*10},100%,65%)`;
+    ctx.textAlign = 'left';
+    ctx.fillText(`🔥 COMBO ×${combo}`, 26, 100);
+    ctx.restore();
+  }
+
+  // category legend at bottom
+  const legendY = H - 18;
+  CAT_KEYS.forEach((k, i) => {
+    const lx = W/2 + (i-1) * 200;
+    ctx.font = '700 15px Sarabun';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = k === currentCat ? CAT_COLORS[k] : 'rgba(200,200,200,0.4)';
+    const prefix = k === currentCat ? '▶ ' : '';
+    ctx.fillText(prefix + CAT_LABEL[k] + ' ' + CAT_NAMES[k], lx, legendY);
+  });
+
+  // hand cursor
+  if (handPos && handVisible) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(handPos.x, handPos.y, 16, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(handPos.x, handPos.y, 4, 0, Math.PI * 2);
+    ctx.fillStyle = 'white';
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // slash trail
+  const now = frameCount;
+  slashTrail = slashTrail.filter(p => now - p.time < 8);
+  if (slashTrail.length > 1) {
+    ctx.save();
+    ctx.lineCap = 'round';
+    for (let i=1; i<slashTrail.length; i++) {
+      const age = now - slashTrail[i].time;
+      const alpha = Math.max(0, 1 - age/8);
+      ctx.globalAlpha = alpha * 0.7;
+      ctx.beginPath();
+      ctx.moveTo(slashTrail[i-1].x, slashTrail[i-1].y);
+      ctx.lineTo(slashTrail[i].x, slashTrail[i].y);
+      ctx.strokeStyle = `hsl(${50 + age*10},100%,80%)`;
+      ctx.lineWidth = Math.max(1, (8 - age) * 1.5);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+
+// ── Background ────────────────────────────────────────────────────────────────
+function drawBackground() {
+  // semi-transparent overlay to darken webcam
+  ctx.fillStyle = 'rgba(8,4,24,0.35)';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+}
+
+// ── Game loop ─────────────────────────────────────────────────────────────────
+function gameLoop() {
+  if (!gameRunning) return;
+  frameCount++;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  drawBackground();
+
+  // spawn
+  spawnTimer++;
+  if (spawnTimer >= spawnInterval) {
+    spawnTimer = 0;
+    spawnInterval = Math.max(55, 130 - Math.floor(score / 100) * 5);
+    const n = Math.random() < 0.3 ? 2 : 1;
+    for (let i=0;i<n;i++) setTimeout(() => fruits.push(new Fruit()), i*300);
+  }
+
+  // update & draw fruits
+  fruits.forEach(f => f.update());
+  fruits.forEach(f => f.draw());
+  fruits = fruits.filter(f => !f.isOffScreen());
+
+  // particles
+  particles.forEach(p => { p.update(); p.draw(); });
+  particles = particles.filter(p => p.life > 0);
+
+  // score popups
+  scorePopups.forEach(p => { p.update(); p.draw(); });
+  scorePopups = scorePopups.filter(p => p.life > 0);
+
+  drawHUD();
+  requestAnimationFrame(gameLoop);
+}
+
+// ── Start / End ───────────────────────────────────────────────────────────────
+function startGame() {
+  ensureAudio();
+  document.getElementById('startScreen').style.display = 'none';
+  document.getElementById('gameOverScreen').style.display = 'none';
+  fruits = []; particles = []; scorePopups = []; slashTrail = [];
+  score = 0; lives = 3; combo = 0; correctCount = 0;
+  currentCat = gameMode === 'all'
+    ? CAT_KEYS[Math.floor(Math.random() * CAT_KEYS.length)]
+    : gameMode;
+  spawnTimer = 0; spawnInterval = 90; frameCount = 0;
+  handPos = null; prevHandPos = null;
+  gameRunning = true;
+  if (!handsReady && !mpHands) initMediaPipe();
+  startBgMusic();
+  gameLoop();
+}
+
+function endGame() {
+  gameRunning = false;
+  stopBgMusic();
+  document.getElementById('finalScore').textContent = score;
+  let msg = '';
+  if (score >= 300) msg = '🌟 ยอดเยี่ยมมาก! เก่งภาษาไทยมากเลย!';
+  else if (score >= 150) msg = '⭐ ดีมาก! ฝึกต่อไปนะ!';
+  else msg = '💪 ฝึกฝนต่อไป จะเก่งขึ้นแน่นอน!';
+  document.getElementById('finalMsg').textContent = msg;
+  document.getElementById('gameOverScreen').style.display = 'flex';
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+function selectMode(mode) {
+  gameMode = mode;
+  ['high','middle','low','all'].forEach(m => {
+    const el = document.getElementById('mode-' + m);
+    if (el) el.classList.toggle('selected', m === mode);
+  });
+}
+function backToMenu() {
+  document.getElementById('gameOverScreen').style.display = 'none';
+  document.getElementById('startScreen').style.display = 'flex';
+}
+window.startGame = startGame;
+window.selectMode = selectMode;
+window.backToMenu = backToMenu;
+window.toggleMute = toggleMute;
+
+// draw idle background
+(function idleDraw() {
+  if (gameRunning) return;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = 'rgba(8,4,24,0.6)';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  // floating decorative fruits
+  const t = Date.now() / 1000;
+  const demo = ['🍎','🍊','🍋','🍇','🍓','🥭'];
+  demo.forEach((e,i) => {
+    const x = canvas.width * (0.1 + i * 0.15);
+    const y = canvas.height * 0.5 + Math.sin(t + i) * 60;
+    ctx.font = '3rem sans-serif';
+    ctx.textAlign = 'center';
+    ctx.globalAlpha = 0.25;
+    ctx.fillText(e, x, y);
+    ctx.globalAlpha = 1;
+  });
+  requestAnimationFrame(idleDraw);
+})();
+</script>
+</body>
+</html>
